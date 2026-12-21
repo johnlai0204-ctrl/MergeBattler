@@ -1902,7 +1902,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
         const allies = u.team === 'player' ? alivePlayers : aliveEnemies;
         const {target,minDist}=nearestA941(u,enemies);
         if (!target) continue;
-        if (u.energy >= u.maxEnergy) { if(u.skillRetryB22 && u.atkCooldown>0)continue; const skillResultB21=castSkill(u, target, allies, enemies); u.skillRetryB22=skillResultB21===false; if(skillResultB21===undefined)u.energy = 0; u.atkCooldown = 1 / (u.aspd * aspdMult); continue; }
+        if (u.energy >= u.maxEnergy) { const specB23=bridgeB1.ready(sessionEpoch)&&!u.isHero&&!u.isBoss?SkillA1.get(u.type,u.star):null; if(specB23?.mode==='area'&&minDist>boardGeom.tileW*specB23.radius){const step=Math.min(u.moveSpeed*dt,Math.max(0,minDist-boardGeom.tileW*specB23.radius*.9));u.x+=(target.x-u.x)/minDist*step;u.y+=(target.y-u.y)/minDist*step;continue;} if(u.skillRetryB22 && u.atkCooldown>0)continue; const skillResultB21=castSkill(u, target, allies, enemies); u.skillRetryB22=skillResultB21===false; if(skillResultB21===undefined)u.energy = 0; u.atkCooldown = 1 / (u.aspd * aspdMult); continue; }
         if (minDist <= u.range) { if (u.atkCooldown <= 0) { performAttack(u, target); u.atkCooldown = 1 / (u.aspd * aspdMult); } }
         else { const dx = target.x - u.x, dy = target.y - u.y, len = Math.hypot(dx, dy) || 1; const step = Math.min(u.moveSpeed * dt, Math.max(0, minDist - u.range)); u.x += (dx / len) * step; u.y += (dy / len) * step; }
       }
@@ -1997,7 +1997,7 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
     }
 
     function castSkill(u, target, allies, enemies) {
-      if(bridgeB1.ready(sessionEpoch)&&!u.isHero&&!u.isBoss&&(u.star===1||u.star===5)&&SkillA1.get(u.type,u.star))return bridgeB1.cast(sessionEpoch,u);
+      if(bridgeB1.ready(sessionEpoch)&&!u.isHero&&!u.isBoss&&SkillA1.get(u.type,u.star))return bridgeB1.cast(sessionEpoch,u);
       animA92.play(u,"skill",target.x<u.x?-1:1);emitFXA732(u.type,u,target.x<u.x?-1:1);
       const dmgMult = heroBridge.passive(u,"skillDamage",u.skillDmgMult || 1);
       if (u.type === 'bull') { sfx.sfxSkill(); spawnFloatingText(u.x, u.y - 34, u.awaken5 ? '覺醒・震地護盾！' : '震地護盾！', '#74b9ff', 14, -55); const shieldAmt = Math.round(u.maxHp * (u.awaken5 ? 0.50 : 0.35)); u.shield += shieldAmt;emitFXA732("shield",u); spawnParticles(u.x, u.y, '#74b9ff', 18, 150); spawnFloatingText(u.x, u.y - 26, `+${shieldAmt} 護盾`, '#3b9eff', 14, -40); const radius = boardGeom.tileW * 1.45; enemies.forEach(e => { if (Math.hypot(e.x - u.x, e.y - u.y) <= radius) { applyDamage(e, Math.round(u.atk * 1.6 * dmgMult), true, u); if (u.awaken5) applyDamage(e, Math.round(u.atk * 0.5), false, u); } }); }
