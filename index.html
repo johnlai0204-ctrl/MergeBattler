@@ -1277,7 +1277,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
     function releaseA94(k,o){if(k==='projectiles'){o.source=null;o.target=null;}if(k==='floatingTexts')o.target=null;if(poolsA92[k].length<capsA92[k])poolsA92[k].push(o);}
     function releaseDetachedA943(old){for(const k of Object.keys(poolsA92)){if(old[k]!==game[k])for(const o of old[k])releaseA94(k,o);}}
     function clearA94(k){for(const o of game[k])releaseA94(k,o);game[k]=k==='projectiles'?[]:new RingA941(capsA92[k]);}
-    function addA92(k,data){const a=game[k],pool=poolsA92[k];const o=k!=='projectiles'&&a.length>=capsA92[k]?a.slots[a.head]:(pool.pop()||{});Object.assign(o,data);if(k==='projectiles'){o.bridgeEpoch=sessionEpoch;o.bridgeTargetLife=bridgeB1.mark(o.target);o.bridgeSourceLife=o.source?bridgeB1.mark(o.source):null;o.speed=data.speed*boardGeom.tileW/projectileTileUI31;o.hitRadius=8*boardGeom.tileW/projectileTileUI31;}a.push(o);}
+    function addA92(k,data){const a=game[k],pool=poolsA92[k];const o=k!=='projectiles'&&a.length>=capsA92[k]?a.slots[a.head]:(pool.pop()||{});Object.assign(o,data);if(k==='projectiles'){o.candidateB22A1=data.candidateB22A1===true;o.skillIdB22A1=data.skillIdB22A1||null;o.bridgeEpoch=sessionEpoch;o.bridgeTargetLife=bridgeB1.mark(o.target);o.bridgeSourceLife=o.source?bridgeB1.mark(o.source):null;o.speed=data.speed*boardGeom.tileW/projectileTileUI31;o.hitRadius=8*boardGeom.tileW/projectileTileUI31;}a.push(o);}
     function removeA92(k,i){const o=game[k].splice(i,1)[0];if(o)releaseA94(k,o);}
     function compactA94(k,dt){game[k].compact(o=>{if(k==='particles'){o.x+=o.vx*dt;o.y+=o.vy*dt;o.vy+=190*dt;}else{o.y+=o.vy*dt;o.vy*=0.94;}o.life-=dt;return o.life>0;},o=>releaseA94(k,o));}
     function spawnFloatingText(x, y, text, color = '#fff', size = 15, vy = -48, target = null, kind = 'notice') { addA92('floatingTexts',{ x, y, text, color, size, vy, target, kind, life: 0.9, maxLife: 0.9 }); }
@@ -1902,7 +1902,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
         const allies = u.team === 'player' ? alivePlayers : aliveEnemies;
         const {target,minDist}=nearestA941(u,enemies);
         if (!target) continue;
-        if (u.energy >= u.maxEnergy) { castSkill(u, target, allies, enemies); u.energy = 0; u.atkCooldown = 1 / (u.aspd * aspdMult); continue; }
+        if (u.energy >= u.maxEnergy) { if(u.skillRetryB22 && u.atkCooldown>0)continue; const skillResultB21=castSkill(u, target, allies, enemies); u.skillRetryB22=skillResultB21===false; if(skillResultB21===undefined)u.energy = 0; u.atkCooldown = 1 / (u.aspd * aspdMult); continue; }
         if (minDist <= u.range) { if (u.atkCooldown <= 0) { performAttack(u, target); u.atkCooldown = 1 / (u.aspd * aspdMult); } }
         else { const dx = target.x - u.x, dy = target.y - u.y, len = Math.hypot(dx, dy) || 1; const step = Math.min(u.moveSpeed * dt, Math.max(0, minDist - u.range)); u.x += (dx / len) * step; u.y += (dy / len) * step; }
       }
@@ -1936,7 +1936,8 @@ RingA941.prototype.toJSON=function(){return [...this];};
         if (!t || !t.alive || p.bridgeEpoch!==sessionEpoch || p.bridgeTargetLife!==t.lifeGeneration || (p.source&&p.bridgeSourceLife!==p.source.lifeGeneration)) { removeA92('projectiles',i); continue; }
         const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy), step = p.speed * dt;
         if (d <= step + (p.hitRadius??8)) {
-          if (p.isHeal) applyHeal(t, p.amount, p.source);
+          if(p.candidateB22A1)bridgeB1.impact(sessionEpoch,p);
+          else if (p.isHeal) applyHeal(t, p.amount, p.source);
           else applyDamage(t, p.amount, p.isCrit, p.source);
           removeA92('projectiles',i);
         } else { p.x += (dx / d) * step; p.y += (dy / d) * step; }
@@ -1996,6 +1997,7 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
     }
 
     function castSkill(u, target, allies, enemies) {
+      if(bridgeB1.ready(sessionEpoch)&&!u.isHero&&!u.isBoss&&(u.star===1||u.star===5)&&SkillA1.get(u.type,u.star))return bridgeB1.cast(sessionEpoch,u);
       animA92.play(u,"skill",target.x<u.x?-1:1);emitFXA732(u.type,u,target.x<u.x?-1:1);
       const dmgMult = heroBridge.passive(u,"skillDamage",u.skillDmgMult || 1);
       if (u.type === 'bull') { sfx.sfxSkill(); spawnFloatingText(u.x, u.y - 34, u.awaken5 ? '覺醒・震地護盾！' : '震地護盾！', '#74b9ff', 14, -55); const shieldAmt = Math.round(u.maxHp * (u.awaken5 ? 0.50 : 0.35)); u.shield += shieldAmt;emitFXA732("shield",u); spawnParticles(u.x, u.y, '#74b9ff', 18, 150); spawnFloatingText(u.x, u.y - 26, `+${shieldAmt} 護盾`, '#3b9eff', 14, -40); const radius = boardGeom.tileW * 1.45; enemies.forEach(e => { if (Math.hypot(e.x - u.x, e.y - u.y) <= radius) { applyDamage(e, Math.round(u.atk * 1.6 * dmgMult), true, u); if (u.awaken5) applyDamage(e, Math.round(u.atk * 0.5), false, u); } }); }
@@ -2007,9 +2009,10 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
 
     let effectsB14A=null;
     function effectB14A(fn){if(effectsB14A)effectsB14A.push(fn);else fn();}
+    function effectB14AArgs(fn,args){effectB14A(()=>fn(...args));}
     function applyDamage(target, amount, isCrit, source, thornDepth = 0) {
       if (!target.alive) return;
-      effectB14A(()=>animA92.play(target,"hurt",source&&source.x<target.x?-1:1));effectB14A(()=>emitFXA732("hurt",target));
+      effectB14AArgs(animA92.play.bind(animA92), [target,"hurt",source&&source.x<target.x?-1:1]);effectB14AArgs(emitFXA732, ["hurt",{x:target.x,y:target.y}]);
       target.hitFlash = 1;
       let raw = heroBridge.passive(target,"damageTaken",amount);
       if(source&&!thornDepth)raw=heroBridge.passive(source,"damage",raw,target);
@@ -2025,25 +2028,25 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
         target.shield = Math.max(0, target.shield - realShieldCost);
         heroBridge.shieldSpent(target,realShieldCost);
         remaining -= absorbed;
-        effectB14A(()=>spawnFloatingText(target.x + 8, target.y - 18, `-${Math.round(absorbed)}`, '#3b9eff', 13, -42,target,'shield'));
+        effectB14AArgs(spawnFloatingText, [target.x + 8, target.y - 18, `-${Math.round(absorbed)}`, '#3b9eff', 13, -42,target,'shield']);
       }
       if (remaining > 0) {
         target.hp -= remaining;
         target.energy = Math.min(target.maxEnergy, target.energy + 8 * (target.energyMult || 1));
         if (target.type === 'bull' && target.passive3) target.energy = Math.min(target.maxEnergy, target.energy + 5 * (target.energyMult || 1));
-        effectB14A(()=>spawnFloatingText(target.x + (Math.random() - 0.5) * 14, target.y - 24, isCrit ? `${remaining}!` : `${remaining}`, isCrit ? '#ff8c00' : '#fff8e1', isCrit ? 20 : 15, isCrit ? -60 : -45,target,isCrit?'critical':'damage'));
-        effectB14A(()=>spawnParticles(target.x, target.y, isCrit ? '#ff9f1c' : '#fff', isCrit ? 10 : 5, 100));
-        effectB14A(()=>sfx.sfxHit(isCrit));
+        effectB14AArgs(spawnFloatingText, [target.x + (Math.random() - 0.5) * 14, target.y - 24, isCrit ? `${remaining}!` : `${remaining}`, isCrit ? '#ff8c00' : '#fff8e1', isCrit ? 20 : 15, isCrit ? -60 : -45,target,isCrit?'critical':'damage']);
+        effectB14AArgs(spawnParticles, [target.x, target.y, isCrit ? '#ff9f1c' : '#fff', isCrit ? 10 : 5, 100]);
+        effectB14AArgs(sfx.sfxHit.bind(sfx), [isCrit]);
         if (source) recordStat(game.roundStats.dmg, source, remaining);
         recordStat(game.roundStats.tank, target, remaining);
-        if (source && source.vampiric && source.alive) { const heal = Math.round(remaining * 0.15); if (heal > 0) { source.hp = Math.min(source.maxHp, source.hp + heal); effectB14A(()=>spawnFloatingText(source.x, source.y - 20, `+${heal}`, '#e74c3c', 12, -35,source,'heal')); } }
+        if (source && source.vampiric && source.alive) { const heal = Math.round(remaining * 0.15); if (heal > 0) { source.hp = Math.min(source.maxHp, source.hp + heal); effectB14AArgs(spawnFloatingText, [source.x, source.y - 20, `+${heal}`, '#e74c3c', 12, -35,source,'heal']); } }
         if (target.elite === 'thorn' && source && source.alive && source !== target && thornDepth < 1) { const thornDmg = Math.round(remaining * 0.10); if (thornDmg > 0) applyDamage(source, thornDmg, false, target, thornDepth + 1); }
       }
       if (target.hp <= 0) {
-        if (target.revive && !target.revived) { target.revived = true; target.hp = Math.round(target.maxHp * 0.3); target.alive = true; bridgeB1.recycle(target); effectB14A(()=>spawnFloatingText(target.x, target.y - 30, '復活！', '#ffd166', 18, -55)); effectB14A(()=>spawnParticles(target.x, target.y, '#ffd166', 20, 150)); return; }
-        target.hp = 0; target.alive = false;effectB14A(()=>animA92.play(target,"death"));effectB14A(()=>emitFXA732("death",target));
+        if (target.revive && !target.revived) { target.revived = true; target.hp = Math.round(target.maxHp * 0.3); target.alive = true; bridgeB1.recycle(target); effectB14AArgs(spawnFloatingText, [target.x, target.y - 30, '復活！', '#ffd166', 18, -55]); effectB14AArgs(spawnParticles, [target.x, target.y, '#ffd166', 20, 150]); return; }
+        target.hp = 0; target.alive = false;effectB14AArgs(animA92.play.bind(animA92), [target,"death"]);effectB14AArgs(emitFXA732, ["death",{x:target.x,y:target.y}]);
         if(target.isHero)heroBridge.onDeath(target);
-        effectB14A(()=>spawnParticles(target.x, target.y, target.team === 'player' ? '#4ea8de' : '#ff5e57', 20, 140));
+        effectB14AArgs(spawnParticles, [target.x, target.y, target.team === 'player' ? '#4ea8de' : '#ff5e57', 20, 140]);
         if (source && source.alive && source.type === 'assassin' && source.passive3) source.atkCooldown = 0;
         if (source && source.alive && source.lifesteal > 0) applyHeal(source, Math.round(source.maxHp * source.lifesteal), source);
       }
@@ -2055,9 +2058,9 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
       const before = target.hp;
       target.hp = Math.min(target.maxHp, target.hp + amount);
       const actual = target.hp - before;
-      if (actual > 0) {recordStat(game.roundStats.heal, source || target, actual);effectB14A(()=>emitFXA732("heal",target));}
-      effectB14A(()=>spawnFloatingText(target.x, target.y - 24, `+${amount}`, '#2ecc71', 16, -50,target,'heal'));
-      effectB14A(()=>spawnParticles(target.x, target.y, '#55efc4', 12, 95));return amount;
+      if (actual > 0) {recordStat(game.roundStats.heal, source || target, actual);effectB14AArgs(emitFXA732, ["heal",{x:target.x,y:target.y}]);}
+      effectB14AArgs(spawnFloatingText, [target.x, target.y - 24, `+${amount}`, '#2ecc71', 16, -50,target,'heal']);
+      effectB14AArgs(spawnParticles, [target.x, target.y, '#55efc4', 12, 95]);return amount;
     }
 
     let settlingA423=false, retryA44=0, retryEpochA44=-1;
@@ -2980,9 +2983,9 @@ function create(spec,units,bounds,tile,fx=null,capacity=256,formal=null){
  if(u.type!=='archer')visual(p.id,u,1,'cast');return true;}
  function transactionB14(fn){const snapshots=units.map(v=>[v,Object.getOwnPropertyNames(v).map(k=>[k,Object.getOwnPropertyDescriptor(v,k)])]);const external=formal?.snapshot?.();const oldJobs=jobs,oldShields=new Map([...shields].map(([v,q])=>[v,{...q}])),oldEvents=events.slice();try{formal?.beginEffects?.();const result=fn();formal?.finishEffects?.(result===true);return result;}catch{formal?.finishEffects?.(false);jobs=oldJobs;shields=oldShields;events=oldEvents;for(const [v,entries] of snapshots){const keys=new Set(entries.map(e=>e[0]));for(const k of Object.getOwnPropertyNames(v))if(!keys.has(k))delete v[k];for(const [k,d] of entries)Object.defineProperty(v,k,d);}formal?.restore?.(external);return false;}}
  function cast(u,gen){if(dead||gen!==generation)return false;return transactionB14(()=>castCore(u,gen));}
- function tick(ms,gen){if(dead||gen!==generation)return false;if(!Number.isFinite(ms)||ms<0||!Number.isFinite(now+ms))throw Error('dt');const end=now+ms;jobs.sort((a,b)=>a.due-b.due);const advance=t=>{safe(()=>fx?.tick(t-now));now=t;for(const [v,q] of shields)if(q.due<=now||!same(v,q.life)){shields.delete(v);}};while(jobs.length&&jobs[0].due<=end){const j=jobs.shift();advance(j.due);if(j.gen===generation&&same(j.source,j.sl)&&same(j.target,j.tl)){transactionB14(()=>{hit(j.target,j.amount,j.source);if(j.kind==='projectile')visual(j.id,j.target,j.dir,'impact');return true;});}}advance(end);return true;}
+ function tick(ms,gen){if(dead||gen!==generation)return false;if(!Number.isFinite(ms)||ms<0||!Number.isFinite(now+ms))throw Error('dt');const end=now+ms;jobs.sort((a,b)=>a.due-b.due);const advance=t=>{safe(()=>fx?.tick(t-now));now=t;for(const [v,q] of shields)if(q.due<=now||!same(v,q.life)){shields.delete(v);}};while(jobs.length&&jobs[0].due<=end){const j=jobs.shift();advance(j.due);if(j.gen===generation&&same(j.source,j.sl)&&same(j.target,j.tl)){transactionB14(()=>{if(j.kind==='projectile'&&formal){formal.projectile({x:j.source.x,y:j.source.y,source:j.source,target:j.target,amount:j.amount,isCrit:false,isHeal:false,color:'#ff9f1c',speed:440,size:8,candidateB22A1:true,skillIdB22A1:j.id});}else{hit(j.target,j.amount,j.source);if(j.kind==='projectile')visual(j.id,j.target,j.dir,'impact');}return true;});}}advance(end);return true;}
  function reset(){shields.clear();jobs=[];events=[];now=0;generation++;fxGen=safe(()=>fx?.reset());return generation;}
- return {cast,tick,reset,geometry(b,t){bounds=b;tile=t;},absorb(v,n,m){const q=shields.get(v);if(!q||!same(v,q.life)||n<=0)return n;const a=Math.min(n,q.amount*m);q.amount-=a/m;return n-a;},dispose(){if(!dead){reset();dead=true;safe(()=>fx?.dispose());fx=null;units=[];}},ordinaryShield:v=>shields.get(v)?.life===life(v)?shields.get(v).amount:0,stats:()=>({generation,dead,pending:jobs.length,shields:shields.size,events:events.slice(),now,bounds:{...bounds},tile})};
+ return {impact(p){return transactionB14(()=>{hit(p.target,p.amount,p.source);return true;})&&(visual(p.skillIdB22A1,p.target,p.target.x<p.source.x?-1:1,'impact'),true);},cast,tick,reset,geometry(b,t){bounds=b;tile=t;},absorb(v,n,m){const q=shields.get(v);if(!q||!same(v,q.life)||n<=0)return n;const a=Math.min(n,q.amount*m);q.amount-=a/m;return n-a;},dispose(){if(!dead){reset();dead=true;safe(()=>fx?.dispose());fx=null;units=[];}},ordinaryShield:v=>shields.get(v)?.life===life(v)?shields.get(v).amount:0,stats:()=>({generation,dead,pending:jobs.length,shields:shields.size,events:events.slice(),now,bounds:{...bounds},tile})};
 }return Object.freeze({create});})();
 if(typeof module==='object'&&module.exports)module.exports=SkillExecA13;
 
@@ -2996,7 +2999,7 @@ function ready(e){return enabled&&active&&epoch===e;}
 function step(e,dt){if(!active||epoch!==e)return false;units.forEach(mark);if(fx)fx.setLow(api.low());if(engine)engine.geometry(api.bounds(),api.tile());if(engine)engine.tick(dt*1000,engine.stats().generation);return true;}
 function damage(e,t,n,c,s){if(!ready(e)||!units.includes(t)||!t.alive||!Number.isFinite(n)||n<0)return false;api.damage(t,n,c,s);return true;}
 function projectile(e,p){if(!ready(e)||!units.includes(p.source)||!units.includes(p.target)||!p.source.alive||!p.target.alive||!Number.isFinite(p.amount)||p.amount<0)return false;api.projectile(p);return true;}
-return {snapshotLifeB14:()=>({serial,entries:(units||[]).map(u=>[u,lives.get(u)])}),restoreLifeB14(s){serial=s.serial;for(const [u,l] of s.entries){if(l===undefined)lives.delete(u);else lives.set(u,l);}},begin,end,step,mark,recycle,damage,projectile,ready,cast(e,u){return ready(e)&&!u.isHero&&!u.isBoss&&engine.cast(u,engine.stats().generation);},shield(u){return engine?.ordinaryShield(u)||0;},absorb(u,n,m){return engine?engine.absorb(u,n,m):n;},draw(c){try{fx?.draw(c);}catch{}},details(){return {engine:engine?.stats()??null,fx:fx?.stats()??null};},setEnabled(v){if(active)return false;enabled=v===true;return true;},stats:()=>({enabled,active,epoch,engine:!!engine,units:units?.length??0})};}
+return {snapshotLifeB14:()=>({serial,entries:(units||[]).map(u=>[u,lives.get(u)])}),restoreLifeB14(s){serial=s.serial;for(const [u,l] of s.entries){if(l===undefined)lives.delete(u);else lives.set(u,l);}},begin,end,step,mark,recycle,damage,projectile,ready,impact(e,p){return ready(e)&&units.includes(p.source)&&units.includes(p.target)&&engine.impact(p);},cast(e,u){return ready(e)&&!u.isHero&&!u.isBoss&&engine.cast(u,engine.stats().generation);},shield(u){return engine?.ordinaryShield(u)||0;},absorb(u,n,m){return engine?engine.absorb(u,n,m):n;},draw(c){try{fx?.draw(c);}catch{}},details(){return {engine:engine?.stats()??null,fx:fx?.stats()??null};},setEnabled(v){if(active)return false;enabled=v===true;return true;},stats:()=>({enabled,active,epoch,engine:!!engine,units:units?.length??0})};}
 return Object.freeze({create});})();
 if(typeof module==='object'&&module.exports)module.exports=SkillBridgeB1;
 
