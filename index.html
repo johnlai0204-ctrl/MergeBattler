@@ -565,7 +565,7 @@ window.addEventListener('pagehide',(e)=>{if(e?.persisted)return;artA91.release()
     function resumeTimersA752(){while(!inactiveA752()&&deferredA752.size){const [id,f]=deferredA752.entries().next().value;deferredA752.delete(id);try{f();}catch(error){console.error("Deferred callback failed",error);}}}
     function inactiveA752(){return suspendedA752||uiReleasedA741||document.hidden;}
     function sessionTimeout(fn,ms){const epoch=sessionEpoch;const run=()=>{if(epoch!==sessionEpoch||uiReleasedA741)return;if(inactiveA752()){deferredA752.set(run.handle,run);return;}fn();};const handle=setTimeout(run,ms);run.handle=handle;return handle;}
-    function clearFlowTimers() { deferredA752.clear(); clearShowcaseR1(); cancelDragA3(); sessionEpoch++; importEpoch++; game.showcaseCallback=null; clearTimeoutA752(game.showcaseTimeout); document.getElementById("star-showcase").classList.add("hidden"); clearTimeoutA752(FLOW_TIMERS.roundEnd); clearTimeoutA752(FLOW_TIMERS.report); FLOW_TIMERS.roundEnd = null; FLOW_TIMERS.report = null; }
+    function clearFlowTimers() { bridgeB1.end(); deferredA752.clear(); clearShowcaseR1(); cancelDragA3(); sessionEpoch++; importEpoch++; game.showcaseCallback=null; clearTimeoutA752(game.showcaseTimeout); document.getElementById("star-showcase").classList.add("hidden"); clearTimeoutA752(FLOW_TIMERS.roundEnd); clearTimeoutA752(FLOW_TIMERS.report); FLOW_TIMERS.roundEnd = null; FLOW_TIMERS.report = null; }
 
     // 18 種遺物
     const RELIC_POOL = [
@@ -1277,7 +1277,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
     function releaseA94(k,o){if(k==='projectiles'){o.source=null;o.target=null;}if(k==='floatingTexts')o.target=null;if(poolsA92[k].length<capsA92[k])poolsA92[k].push(o);}
     function releaseDetachedA943(old){for(const k of Object.keys(poolsA92)){if(old[k]!==game[k])for(const o of old[k])releaseA94(k,o);}}
     function clearA94(k){for(const o of game[k])releaseA94(k,o);game[k]=k==='projectiles'?[]:new RingA941(capsA92[k]);}
-    function addA92(k,data){const a=game[k],pool=poolsA92[k];const o=k!=='projectiles'&&a.length>=capsA92[k]?a.slots[a.head]:(pool.pop()||{});Object.assign(o,data);if(k==='projectiles'){o.speed=data.speed*boardGeom.tileW/projectileTileUI31;o.hitRadius=8*boardGeom.tileW/projectileTileUI31;}a.push(o);}
+    function addA92(k,data){const a=game[k],pool=poolsA92[k];const o=k!=='projectiles'&&a.length>=capsA92[k]?a.slots[a.head]:(pool.pop()||{});Object.assign(o,data);if(k==='projectiles'){o.bridgeEpoch=sessionEpoch;o.bridgeTargetLife=bridgeB1.mark(o.target);o.bridgeSourceLife=o.source?bridgeB1.mark(o.source):null;o.speed=data.speed*boardGeom.tileW/projectileTileUI31;o.hitRadius=8*boardGeom.tileW/projectileTileUI31;}a.push(o);}
     function removeA92(k,i){const o=game[k].splice(i,1)[0];if(o)releaseA94(k,o);}
     function compactA94(k,dt){game[k].compact(o=>{if(k==='particles'){o.x+=o.vx*dt;o.y+=o.vy*dt;o.vy+=190*dt;}else{o.y+=o.vy*dt;o.vy*=0.94;}o.life-=dt;return o.life>0;},o=>releaseA94(k,o));}
     function spawnFloatingText(x, y, text, color = '#fff', size = 15, vy = -48, target = null, kind = 'notice') { addA92('floatingTexts',{ x, y, text, color, size, vy, target, kind, life: 0.9, maxLife: 0.9 }); }
@@ -1828,6 +1828,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
       else { sfx.sfxHorn(); showRoundBanner('戰鬥開始', `第 ${game.chapter} 章・第 ${game.round} 回合`); }
       game.state = 'COMBAT_TICK';
       heroBridge.start();
+      bridgeB1.begin(sessionEpoch,game.combatUnits);
       updateUI();
     }
 
@@ -1932,7 +1933,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
       }
       for (let i = game.projectiles.length - 1; i >= 0; i--) {
         const p = game.projectiles[i]; const t = p.target;
-        if (!t || !t.alive) { removeA92('projectiles',i); continue; }
+        if (!t || !t.alive || p.bridgeEpoch!==sessionEpoch || p.bridgeTargetLife!==t.lifeGeneration || (p.source&&p.bridgeSourceLife!==p.source.lifeGeneration)) { removeA92('projectiles',i); continue; }
         const dx = t.x - p.x, dy = t.y - p.y, d = Math.hypot(dx, dy), step = p.speed * dt;
         if (d <= step + (p.hitRadius??8)) {
           if (p.isHeal) applyHeal(t, p.amount, p.source);
@@ -1957,6 +1958,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
           const def = UNIT_DEFS[t];
           const stats = calcUnitStats(t, 1, 'enemy');
           game.combatUnits.push({ uid: 'u_' + (game.uidCounter++), type: t, team: 'enemy', star: 1, x: nx, y: ny, hp: stats.maxHp, maxHp: stats.maxHp, shield: 0, atk: stats.atk, aspd: def.aspd, moveSpeed: def.moveSpeed * (boardGeom.tileW / 80), range: def.rangeTiles * boardGeom.tileW, energy: 20, maxEnergy: 100, atkCooldown: 0.3, hitFlash: 0, lungeX: 0, lungeY: 0, alive: true, isBoss: false, elite: null, damageReduction: 0, lifesteal: 0, energyMult: 1, critRate: 0.15, berserk: false, revive: false, revived: false, passive3: false, awaken5: false, skillDmgMult: 1, bossTimer: 0, burn: null, burnAcc: 0, vampiric: false, regen: false, enraged: false });
+          bridgeB1.mark(game.combatUnits[game.combatUnits.length-1]);
         }
         spawnFloatingText(boss.x, boss.y - 30, '增援到來！', '#ffd166', 14, -45);
       } else if (skill.id === 'enrage') { boss.enraged = true; boss.atk = Math.round(boss.atk * 1.28); spawnFloatingText(boss.x, boss.y - 30, '狂暴！', '#ff6b6b', 18, -50); }
@@ -2003,9 +2005,11 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
       else if (u.type === 'mage') { sfx.sfxSkill(); spawnFloatingText(u.x, u.y - 34, u.awaken5 ? '覺醒・烈焰深淵！' : '烈焰風暴！', '#fd79a8', 14, -55); let radiusMult = 1.6 + (u.passive3 ? 0.2 : 0) + (u.awaken5 ? 0.2 : 0); const radius = boardGeom.tileW * radiusMult; enemies.forEach(e => { if (Math.hypot(e.x - u.x, e.y - u.y) <= radius) { applyDamage(e, Math.round(u.atk * 1.3 * dmgMult), false, u); if (u.awaken5) e.burn = { dmg: Math.round(u.atk * 0.05 * dmgMult), time: 3, source: u }; } }); spawnParticles(u.x, u.y, '#fd79a8', 16, 140); }
     }
 
+    let effectsB14A=null;
+    function effectB14A(fn){if(effectsB14A)effectsB14A.push(fn);else fn();}
     function applyDamage(target, amount, isCrit, source, thornDepth = 0) {
       if (!target.alive) return;
-      animA92.play(target,"hurt",source&&source.x<target.x?-1:1);emitFXA732("hurt",target);
+      effectB14A(()=>animA92.play(target,"hurt",source&&source.x<target.x?-1:1));effectB14A(()=>emitFXA732("hurt",target));
       target.hitFlash = 1;
       let raw = heroBridge.passive(target,"damageTaken",amount);
       if(source&&!thornDepth)raw=heroBridge.passive(source,"damage",raw,target);
@@ -2013,6 +2017,7 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
       let remaining = Math.round(raw * (1 - (target.damageReduction || 0)));
       let shieldAbsorbMult = 1;
       if (game.currentModifier && game.currentModifier.shieldCut && target.team === 'player') shieldAbsorbMult = Math.max(0.1, 1 - game.currentModifier.shieldCut);
+      remaining=bridgeB1.absorb(target,remaining,shieldAbsorbMult);
       if (target.shield > 0) {
         const effectiveShield = target.shield * shieldAbsorbMult;
         const absorbed = Math.min(effectiveShield, remaining);
@@ -2020,25 +2025,25 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
         target.shield = Math.max(0, target.shield - realShieldCost);
         heroBridge.shieldSpent(target,realShieldCost);
         remaining -= absorbed;
-        spawnFloatingText(target.x + 8, target.y - 18, `-${Math.round(absorbed)}`, '#3b9eff', 13, -42,target,'shield');
+        effectB14A(()=>spawnFloatingText(target.x + 8, target.y - 18, `-${Math.round(absorbed)}`, '#3b9eff', 13, -42,target,'shield'));
       }
       if (remaining > 0) {
         target.hp -= remaining;
         target.energy = Math.min(target.maxEnergy, target.energy + 8 * (target.energyMult || 1));
         if (target.type === 'bull' && target.passive3) target.energy = Math.min(target.maxEnergy, target.energy + 5 * (target.energyMult || 1));
-        spawnFloatingText(target.x + (Math.random() - 0.5) * 14, target.y - 24, isCrit ? `${remaining}!` : `${remaining}`, isCrit ? '#ff8c00' : '#fff8e1', isCrit ? 20 : 15, isCrit ? -60 : -45,target,isCrit?'critical':'damage');
-        spawnParticles(target.x, target.y, isCrit ? '#ff9f1c' : '#fff', isCrit ? 10 : 5, 100);
-        sfx.sfxHit(isCrit);
+        effectB14A(()=>spawnFloatingText(target.x + (Math.random() - 0.5) * 14, target.y - 24, isCrit ? `${remaining}!` : `${remaining}`, isCrit ? '#ff8c00' : '#fff8e1', isCrit ? 20 : 15, isCrit ? -60 : -45,target,isCrit?'critical':'damage'));
+        effectB14A(()=>spawnParticles(target.x, target.y, isCrit ? '#ff9f1c' : '#fff', isCrit ? 10 : 5, 100));
+        effectB14A(()=>sfx.sfxHit(isCrit));
         if (source) recordStat(game.roundStats.dmg, source, remaining);
         recordStat(game.roundStats.tank, target, remaining);
-        if (source && source.vampiric && source.alive) { const heal = Math.round(remaining * 0.15); if (heal > 0) { source.hp = Math.min(source.maxHp, source.hp + heal); spawnFloatingText(source.x, source.y - 20, `+${heal}`, '#e74c3c', 12, -35,source,'heal'); } }
+        if (source && source.vampiric && source.alive) { const heal = Math.round(remaining * 0.15); if (heal > 0) { source.hp = Math.min(source.maxHp, source.hp + heal); effectB14A(()=>spawnFloatingText(source.x, source.y - 20, `+${heal}`, '#e74c3c', 12, -35,source,'heal')); } }
         if (target.elite === 'thorn' && source && source.alive && source !== target && thornDepth < 1) { const thornDmg = Math.round(remaining * 0.10); if (thornDmg > 0) applyDamage(source, thornDmg, false, target, thornDepth + 1); }
       }
       if (target.hp <= 0) {
-        if (target.revive && !target.revived) { target.revived = true; target.hp = Math.round(target.maxHp * 0.3); target.alive = true; spawnFloatingText(target.x, target.y - 30, '復活！', '#ffd166', 18, -55); spawnParticles(target.x, target.y, '#ffd166', 20, 150); return; }
-        target.hp = 0; target.alive = false;animA92.play(target,"death");emitFXA732("death",target);
+        if (target.revive && !target.revived) { target.revived = true; target.hp = Math.round(target.maxHp * 0.3); target.alive = true; bridgeB1.recycle(target); effectB14A(()=>spawnFloatingText(target.x, target.y - 30, '復活！', '#ffd166', 18, -55)); effectB14A(()=>spawnParticles(target.x, target.y, '#ffd166', 20, 150)); return; }
+        target.hp = 0; target.alive = false;effectB14A(()=>animA92.play(target,"death"));effectB14A(()=>emitFXA732("death",target));
         if(target.isHero)heroBridge.onDeath(target);
-        spawnParticles(target.x, target.y, target.team === 'player' ? '#4ea8de' : '#ff5e57', 20, 140);
+        effectB14A(()=>spawnParticles(target.x, target.y, target.team === 'player' ? '#4ea8de' : '#ff5e57', 20, 140));
         if (source && source.alive && source.type === 'assassin' && source.passive3) source.atkCooldown = 0;
         if (source && source.alive && source.lifesteal > 0) applyHeal(source, Math.round(source.maxHp * source.lifesteal), source);
       }
@@ -2050,9 +2055,9 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
       const before = target.hp;
       target.hp = Math.min(target.maxHp, target.hp + amount);
       const actual = target.hp - before;
-      if (actual > 0) {recordStat(game.roundStats.heal, source || target, actual);emitFXA732("heal",target);}
-      spawnFloatingText(target.x, target.y - 24, `+${amount}`, '#2ecc71', 16, -50,target,'heal');
-      spawnParticles(target.x, target.y, '#55efc4', 12, 95);
+      if (actual > 0) {recordStat(game.roundStats.heal, source || target, actual);effectB14A(()=>emitFXA732("heal",target));}
+      effectB14A(()=>spawnFloatingText(target.x, target.y - 24, `+${amount}`, '#2ecc71', 16, -50,target,'heal'));
+      effectB14A(()=>spawnParticles(target.x, target.y, '#55efc4', 12, 95));return amount;
     }
 
     let settlingA423=false, retryA44=0, retryEpochA44=-1;
@@ -2113,6 +2118,7 @@ function emitFXA732(id,u,dir=1){if(document.hidden||fxA732.dead||!u)return 0;syn
       } finally { settlingA423=false; }
       if(winner==="player")for(const u of game.combatUnits)if(u.alive&&u.team===winner)animA92.play(u,"victory");
       heroBridge.end();
+      bridgeB1.end();
       clearA94('projectiles');
       showBattleReport(); if(sound)sound(); if(banner)banner(); updateUI();
       clearTimeoutA752(FLOW_TIMERS.roundEnd); scheduleSettlement(); return true;
@@ -2652,11 +2658,13 @@ function drawLayersA72(unit,size,a){
     const STEP_A43=1/60;
     document.addEventListener('visibilitychange',()=>{lastTime=performance.now();});
     function advancePhysicsA43(dt){
+      if(inactiveA752())return;
       if(epochA43!==sessionEpoch){epochA43=sessionEpoch;accumulatorA43=0;}
       if(game.state!=='COMBAT_TICK'||saveBlockedA41||pendingA83){accumulatorA43=0;return;}
       accumulatorA43+=dt*game.battleSpeed;
       while(accumulatorA43+1e-10>=STEP_A43){
         accumulatorA43=Math.max(0,accumulatorA43-STEP_A43);
+        bridgeB1.step(sessionEpoch,STEP_A43);
         updateCombat(STEP_A43);
         if(game.state!=='COMBAT_TICK'||saveBlockedA41){accumulatorA43=0;break;}
       }
@@ -2680,7 +2688,7 @@ function drawLayersA72(unit,size,a){
       ctx.clearRect(0, 0, boardGeom.w, boardGeom.h);
       sceneReadyA731=paintSceneA731(dt);
       drawBoard();drawDeployA2();
-      syncFXA732();fxA732.draw(ctx,dt*1000,animA92.low);
+      syncFXA732();fxA732.draw(ctx,dt*1000,animA92.low);bridgeB1.draw(ctx);
       if (game.state === 'COMBAT_TICK' || game.state === 'ROUND_END') {
         const sorted = game.combatUnits.filter(u => u.alive).sort((a, b) => a.y - b.y);
         sorted.forEach(u => drawUnit(u.x, u.y, u, true, false));
@@ -2789,7 +2797,7 @@ function createHeroEngine(api){
  function onDeath(u){if(u!==hero)return;expireShield();buffs.clear();elapsed=0;}
  function speed(u,v){return passive(u,"attackSpeed",v)*(buffs.has(u)?1.2:1);}
  function shieldSpent(u,n){const b=buffsShield.get(u);if(b)b.amount=Math.max(0,b.amount-n);}
- return {configure,start,attack,ultimate,tick,passive,speed,shieldSpent,onDeath,setAuto:v=>{auto=!!v;},end(){expireShield();clear();},reset(){expireShield();clear();selected=null;},get hero(){return hero;},get selected(){return selected;}};
+ return {snapshotB14:()=>({shieldTime,elapsed,shields:[...buffsShield].map(([u,b])=>[u,{...b}]),buffs:[...buffs]}),restoreB14(s){shieldTime=s.shieldTime;elapsed=s.elapsed;buffsShield.clear();for(const [u,b] of s.shields)buffsShield.set(u,b);buffs=new Map(s.buffs);},configure,start,attack,ultimate,tick,passive,speed,shieldSpent,onDeath,setAuto:v=>{auto=!!v;},end(){expireShield();clear();},reset(){expireShield();clear();selected=null;},get hero(){return hero;},get selected(){return selected;}};
 }
 if(typeof module!=='undefined')module.exports={createHeroEngine,HERO_DEFS};
 
@@ -2898,6 +2906,102 @@ function rotateUI35(){if(inactiveA752())return;cancelDragA3();setMenuUI3(false);
 window.addEventListener('orientationchange',rotateUI35);
 entryA743.addEventListener('click',()=>setMenuUI3(false));
 window.addEventListener('pagehide',e=>{if(!e?.persisted)window.removeEventListener?.('orientationchange',rotateUI35);});
+</script>
+<script>
+const SkillA1=(()=>{
+const rows=[{"id":"bull-1","role":"bull","star":1,"mode":"area","mult":1.6,"hits":1,"radius":1.45,"shield":0.35,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"bull"},{"id":"bull-2","role":"bull","star":2,"mode":"area","mult":1.65,"hits":1,"radius":1.45,"shield":0.38,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"bull"},{"id":"bull-3","role":"bull","star":3,"mode":"area","mult":1.7,"hits":1,"radius":1.45,"shield":0.42,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"bull"},{"id":"bull-4","role":"bull","star":4,"mode":"area","mult":1.8,"hits":1,"radius":1.45,"shield":0.46,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"bull"},{"id":"bull-5","role":"bull","star":5,"mode":"area","mult":1.6,"hits":1,"radius":1.45,"shield":0.5,"energy":100,"extra":0.5,"overflow":false,"group":0,"burn":0,"fx":"bull"},{"id":"archer-1","role":"archer","star":1,"mode":"burst","mult":1.55,"hits":2,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"archer"},{"id":"archer-2","role":"archer","star":2,"mode":"burst","mult":1.6,"hits":2,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"archer"},{"id":"archer-3","role":"archer","star":3,"mode":"burst","mult":1.65,"hits":3,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"archer"},{"id":"archer-4","role":"archer","star":4,"mode":"burst","mult":1.7,"hits":3,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"archer"},{"id":"archer-5","role":"archer","star":5,"mode":"burst","mult":1.7,"hits":4,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"archer"},{"id":"priest-1","role":"priest","star":1,"mode":"heal","mult":0.15,"hits":1,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"priest"},{"id":"priest-2","role":"priest","star":2,"mode":"heal","mult":0.16,"hits":1,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"priest"},{"id":"priest-3","role":"priest","star":3,"mode":"heal","mult":0.17,"hits":1,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":true,"group":0,"burn":0,"fx":"priest"},{"id":"priest-4","role":"priest","star":4,"mode":"heal","mult":0.18,"hits":1,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":true,"group":0,"burn":0,"fx":"priest"},{"id":"priest-5","role":"priest","star":5,"mode":"heal","mult":0.2,"hits":1,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":true,"group":0.05,"burn":0,"fx":"priest"},{"id":"assassin-1","role":"assassin","star":1,"mode":"dash","mult":2.2,"hits":1,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"assassin"},{"id":"assassin-2","role":"assassin","star":2,"mode":"dash","mult":2.3,"hits":1,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"assassin"},{"id":"assassin-3","role":"assassin","star":3,"mode":"dash","mult":1.2,"hits":2,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"assassin"},{"id":"assassin-4","role":"assassin","star":4,"mode":"dash","mult":1.3,"hits":2,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"assassin"},{"id":"assassin-5","role":"assassin","star":5,"mode":"dash","mult":0.95,"hits":3,"radius":0,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"assassin"},{"id":"mage-1","role":"mage","star":1,"mode":"area","mult":1.3,"hits":1,"radius":1.6,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"mage"},{"id":"mage-2","role":"mage","star":2,"mode":"area","mult":1.35,"hits":1,"radius":1.7,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"mage"},{"id":"mage-3","role":"mage","star":3,"mode":"area","mult":1.4,"hits":1,"radius":1.8,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"mage"},{"id":"mage-4","role":"mage","star":4,"mode":"area","mult":1.45,"hits":1,"radius":1.9,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0,"fx":"mage"},{"id":"mage-5","role":"mage","star":5,"mode":"area","mult":1.5,"hits":1,"radius":2,"shield":0,"energy":100,"extra":0,"overflow":false,"group":0,"burn":0.05,"fx":"mage"}];rows.forEach(Object.freeze);Object.freeze(rows);
+const get=(role,star)=>rows.find(r=>r.role===role&&r.star===star)||null;
+function plan(u,allies,enemies,tile){
+ const r=get(u.type,u.star);if(!r||u.isHero||u.isBoss||!u.alive||!Number.isFinite(u.energy)||u.energy<r.energy||!Number.isFinite(tile)||tile<=0||!Number.isFinite(u.atk)||u.atk<0||!Number.isFinite(u.maxHp)||u.maxHp<=0)return null;
+ const valid=a=>a&&a.alive&&Number.isFinite(a.hp)&&a.hp>0&&Number.isFinite(a.maxHp)&&a.maxHp>0&&Number.isFinite(a.x)&&Number.isFinite(a.y);
+ const es=enemies.filter(a=>valid(a)&&a.team!==u.team),as=allies.filter(a=>valid(a)&&a.team===u.team);const out=[];
+ const damage=(a,m)=>out.push({kind:'damage',target:a.uid,amount:Math.round(u.atk*m)});
+ if(r.mode==='heal'){as.sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp);if(!as.length)return null;out.push({kind:'heal',target:as[0].uid,amount:Math.round(as[0].maxHp*r.mult),overflow:r.overflow});if(r.group)for(const a of as.slice(1))out.push({kind:'heal',target:a.uid,amount:Math.round(a.maxHp*r.group)});}
+ else if(r.mode==='area'){if(r.shield)out.push({kind:'shield',target:u.uid,amount:Math.round(u.maxHp*r.shield)});for(const a of es.filter(a=>Math.hypot(a.x-u.x,a.y-u.y)<=tile*r.radius)){damage(a,r.mult);if(r.extra)damage(a,r.extra);if(r.burn)out.push({kind:'burn',target:a.uid,amount:Math.round(u.atk*r.burn),seconds:3});}}
+ else {es.sort((a,b)=>r.mode==='dash'?a.hp-b.hp:Math.hypot(a.x-u.x,a.y-u.y)-Math.hypot(b.x-u.x,b.y-u.y));if(!es.length)return null;const a=es[0];if(r.mode==='dash')out.push({kind:'dash',target:a.uid,offsetTiles:.5});for(let i=0;i<r.hits;i++)damage(a,r.mult);}
+ return {id:r.id,energy:r.energy,actions:out,fx:{id:r.fx,count:16,lowCount:4,duration:500}};
+}
+function pose(fx,t,low=false){if(!fx||!Number.isFinite(t)||t<0||t>=fx.duration)return [];const q=t/fx.duration;return Array.from({length:low?fx.lowCount:fx.count},(_,i)=>({x:Math.cos(i*2*Math.PI/fx.count)*q,y:Math.sin(i*2*Math.PI/fx.count)*q,alpha:1-q}));}
+return Object.freeze({rows,get,plan,pose});})();
+if(typeof module==='object'&&module.exports)module.exports=SkillA1;
+</script>
+
+<script>
+const SkillExecA11=(()=>{
+function create(spec,units,bounds,tile){
+ const jobs=[];let now=0;const alive=u=>u&&u.alive&&u.hp>0;const find=id=>units.find(u=>u.uid===id);const enemies=u=>units.filter(v=>alive(v)&&v.team!==u.team);const hit=(v,n)=>{if(!alive(v))return;let s=Math.min(v.shield||0,n);v.shield=(v.shield||0)-s;v.hp=Math.max(0,v.hp-n+s);if(!v.hp)v.alive=false;};
+ function cast(u){if(!alive(u)||!units.includes(u))return false;const p=spec.plan(u,units,units,tile);if(!p||!p.actions.length)return false;const r=spec.get(u.type,u.star);u.energy-=p.energy;
+ if(r.mode==='dash'){for(let i=0;i<r.hits;i++){const v=enemies(u).sort((a,b)=>a.hp-b.hp)[0];if(!v)break;u.x=Math.max(bounds.x,Math.min(bounds.x+bounds.w,v.x-tile*.5));u.y=Math.max(bounds.y,Math.min(bounds.y+bounds.h,v.y));hit(v,Math.round(u.atk*r.mult));}return true;}
+ for(const a of p.actions){const v=find(a.target);if(!alive(v))continue;switch(a.kind){case 'damage':if(u.type==='archer'){jobs.push({kind:'projectile',target:v.uid,amount:a.amount,due:now+200+jobs.filter(j=>j.kind==='projectile'&&j.cast===p).length*100,cast:p});}else hit(v,a.amount);break;case 'shield':v.shield=(v.shield||0)+a.amount;break;case 'heal':{const n=Math.min(a.amount,Math.max(0,v.maxHp-v.hp));v.hp+=n;if(a.overflow)v.shield=(v.shield||0)+a.amount-n;break;}case 'burn':for(let i=1;i<=a.seconds;i++)jobs.push({kind:'burn',target:v.uid,amount:a.amount,due:now+i*1000});break;}}
+ return true;}
+ function tick(ms){if(!Number.isFinite(ms)||ms<0)throw Error('invalid dt');now+=ms;jobs.sort((a,b)=>a.due-b.due);while(jobs.length&&jobs[0].due<=now){const j=jobs.shift();hit(find(j.target),j.amount);}}
+ return {cast,tick,pending:()=>jobs.map(({cast,...j})=>({...j})),reset:()=>{jobs.length=0;now=0;}};
+}return Object.freeze({create});})();
+if(typeof module==='object'&&module.exports)module.exports=SkillExecA11;
+
+</script>
+
+<script>
+const SkillFXA12=(()=>{
+const roles=['bull','archer','priest','assassin','mage'];
+const colors=['#60a5fa','#fb923c','#34d399','#a78bfa','#f472b6'];
+const specs=Object.freeze(roles.flatMap((role,i)=>Array.from({length:5},(_,j)=>Object.freeze({id:role+'-'+(j+1),role,star:j+1,color:colors[i],duration:400+j*75,radius:24+j*6,count:8+j*4,lowCount:2+j,hits:role==='archer'?[2,2,3,3,4][j]:1}))));
+const byId=new Map(specs.map(s=>[s.id,s]));
+function create(){const capacity=256,active=[],pool=Array.from({length:capacity},()=>({}));let generation=0,low=false,dead=false;
+function reset(){while(active.length)pool.push(active.pop());generation++;return generation;}
+function emit(id,x,y,dir=1,gen=generation){const s=byId.get(id);if(dead||gen!==generation||!s||!Number.isFinite(x)||!Number.isFinite(y)||![1,-1].includes(dir))return false;const n=low?s.lowCount:s.count;if(pool.length<n)return false;for(let i=0;i<n;i++){const p=pool.pop();Object.assign(p,{s,x,y,dir,i,n,t:0});active.push(p);}return true;}
+function tick(dt){if(!Number.isFinite(dt)||dt<0)throw new RangeError('dt');for(let i=active.length-1;i>=0;i--){const p=active[i];p.t+=dt;if(p.t>=p.s.duration){pool.push(p);active.splice(i,1);}}}
+function draw(c){c.save();try{for(const p of active){if(low&&p.i%4!==0)continue;const {s,x,y,dir,i,n}=p,t=p.t/s.duration,a=i/n*Math.PI*2,r=s.radius;c.save();try{c.translate(x,y);c.scale(dir,1);c.globalAlpha=1-t;c.strokeStyle=c.fillStyle=s.color;c.lineWidth=2+s.star*.3;c.beginPath();switch(s.role){case 'bull':c.arc(0,0,r*t,a,a+.35);c.stroke();break;case 'archer':{const q=(t+i/n)%1;c.moveTo(r*q*2-12,(i%n-n/2)*2);c.lineTo(r*q*2+8,(i%n-n/2)*2);c.stroke();break;}case 'priest':{const xx=Math.cos(a)*r*.5,yy=Math.sin(a)*r*.3-r*t;c.fillRect(xx-2,yy-6,4,12);c.fillRect(xx-6,yy-2,12,4);break;}case 'assassin':c.moveTo(-r*t,Math.sin(a)*r*.5);c.lineTo(r*t,Math.sin(a)*r*.5-12);c.stroke();break;case 'mage':c.arc(Math.cos(a+t*5)*r*t,Math.sin(a+t*5)*r*t,2+s.star,0,Math.PI*2);c.fill();break;}}finally{c.restore();}}}finally{c.restore();}}
+return {emit,tick,draw,reset,setLow:v=>{low=!!v;},dispose:()=>{reset();pool.length=0;dead=true;},stats:()=>({active:active.length,pool:pool.length,generation,low,dead})};}
+return Object.freeze({specs,create});})();
+if(typeof module==='object'&&module.exports)module.exports=SkillFXA12;
+
+</script>
+
+<script>
+"use strict";
+const SkillExecA13=(()=>{
+function create(spec,units,bounds,tile,fx=null,capacity=256,formal=null){
+ if(!Number.isInteger(capacity)||capacity<1||capacity>4096||!Number.isFinite(tile)||tile<=0||!['x','y','w','h'].every(k=>Number.isFinite(bounds[k]))||bounds.w<0||bounds.h<0)throw Error('configuration');
+ let jobs=[],shields=new Map(),now=0,generation=0,dead=false,fxGen=fx?.stats().generation,events=[];
+ const alive=u=>u&&u.alive&&u.hp>0&&units.includes(u)&&units.filter(v=>v.uid===u.uid).length===1;
+ const valid=u=>alive(u)&&[u.hp,u.maxHp,u.atk,u.x,u.y,u.energy,u.shield??0].every(Number.isFinite)&&u.maxHp>0&&u.hp<=u.maxHp&&u.atk>=0&&(u.shield??0)>=0;
+ const life=v=>v.lifeGeneration??0;
+ const same=(v,l)=>alive(v)&&life(v)===l;
+ const safe=(f)=>{try{return f();}catch{return undefined;}};
+ const hit=(v,n,u)=>{if(!alive(v))return;if(formal){formal.damage(v,formal.skillDamage(u,n),false,u);return;}const q=shields.get(v);let k=q&&q.life===life(v)?Math.min(q.amount,n):0;if(k)q.amount-=k;n-=k;let s=Math.min(v.shield||0,n);v.shield=(v.shield||0)-s;v.hp=Math.max(0,v.hp-n+s);if(!v.hp)v.alive=false;};
+ const shield=(v,n)=>{const q=shields.get(v);shields.set(v,{amount:Math.min(v.maxHp*.5,(q&&q.life===life(v)?q.amount:0)+n),due:now+5000,life:life(v)});};
+ const visual=(id,v,dir,kind)=>{let accepted=false;try{accepted=!!fx?.emit(id,v.x,v.y,dir,fxGen);}catch{} if(events.length===capacity)events.shift();events.push({kind,id,at:now,accepted,generation});};
+ function castCore(u,gen){if(dead||gen!==generation||!valid(u))return false;const p=spec.plan(u,units,units,tile);if(!p||!p.actions.length)return false;const r=spec.get(u.type,u.star);const actions=p.actions.map(a=>({...a,v:units.find(v=>v.uid===a.target)}));if(actions.some(a=>!valid(a.v)||('amount'in a&&(!Number.isFinite(a.amount)||a.amount<0))))return false;
+ let next=jobs.slice(),seq=0;for(const a of actions){if(a.kind==='damage'&&u.type==='archer')next.push({kind:'projectile',source:u,target:a.v,sl:life(u),tl:life(a.v),amount:a.amount,due:now+200+seq++*100,gen,id:p.id,dir:a.v.x<u.x?-1:1});if(a.kind==='burn'){next=next.filter(j=>!(j.kind==='burn'&&j.source===u&&j.target===a.v&&j.sl===life(u)&&j.tl===life(a.v)));for(let i=1;i<=a.seconds;i++)next.push({kind:'burn',source:u,target:a.v,sl:life(u),tl:life(a.v),amount:a.amount,due:now+i*1000,gen});}}
+ if(next.length>capacity)return false;u.energy-=p.energy;jobs=next;
+ if(r.mode==='dash'){for(let i=0;i<r.hits;i++){const v=units.filter(v=>valid(v)&&v.team!==u.team).sort((a,b)=>a.hp-b.hp)[0];if(!v)break;u.x=Math.max(bounds.x,Math.min(bounds.x+bounds.w,v.x-tile*.5));u.y=Math.max(bounds.y,Math.min(bounds.y+bounds.h,v.y));hit(v,Math.round(u.atk*r.mult),u);}}
+ else for(const a of actions){const v=a.v;if(!alive(v))continue;if(a.kind==='damage'&&u.type!=='archer')hit(v,a.amount,u);if(a.kind==='shield')shield(v,a.amount);if(a.kind==='heal'){const n=Math.min(a.amount,v.maxHp-v.hp);const before=v.hp;const effective=formal?formal.heal(v,a.amount,u):a.amount;if(!formal)v.hp+=n;const actual=v.hp-before;if(a.overflow&&effective>actual)shield(v,effective-actual);}}
+ if(u.type!=='archer')visual(p.id,u,1,'cast');return true;}
+ function transactionB14(fn){const snapshots=units.map(v=>[v,Object.getOwnPropertyNames(v).map(k=>[k,Object.getOwnPropertyDescriptor(v,k)])]);const external=formal?.snapshot?.();const oldJobs=jobs,oldShields=new Map([...shields].map(([v,q])=>[v,{...q}])),oldEvents=events.slice();try{formal?.beginEffects?.();const result=fn();formal?.finishEffects?.(result===true);return result;}catch{formal?.finishEffects?.(false);jobs=oldJobs;shields=oldShields;events=oldEvents;for(const [v,entries] of snapshots){const keys=new Set(entries.map(e=>e[0]));for(const k of Object.getOwnPropertyNames(v))if(!keys.has(k))delete v[k];for(const [k,d] of entries)Object.defineProperty(v,k,d);}formal?.restore?.(external);return false;}}
+ function cast(u,gen){if(dead||gen!==generation)return false;return transactionB14(()=>castCore(u,gen));}
+ function tick(ms,gen){if(dead||gen!==generation)return false;if(!Number.isFinite(ms)||ms<0||!Number.isFinite(now+ms))throw Error('dt');const end=now+ms;jobs.sort((a,b)=>a.due-b.due);const advance=t=>{safe(()=>fx?.tick(t-now));now=t;for(const [v,q] of shields)if(q.due<=now||!same(v,q.life)){shields.delete(v);}};while(jobs.length&&jobs[0].due<=end){const j=jobs.shift();advance(j.due);if(j.gen===generation&&same(j.source,j.sl)&&same(j.target,j.tl)){transactionB14(()=>{hit(j.target,j.amount,j.source);if(j.kind==='projectile')visual(j.id,j.target,j.dir,'impact');return true;});}}advance(end);return true;}
+ function reset(){shields.clear();jobs=[];events=[];now=0;generation++;fxGen=safe(()=>fx?.reset());return generation;}
+ return {cast,tick,reset,geometry(b,t){bounds=b;tile=t;},absorb(v,n,m){const q=shields.get(v);if(!q||!same(v,q.life)||n<=0)return n;const a=Math.min(n,q.amount*m);q.amount-=a/m;return n-a;},dispose(){if(!dead){reset();dead=true;safe(()=>fx?.dispose());fx=null;units=[];}},ordinaryShield:v=>shields.get(v)?.life===life(v)?shields.get(v).amount:0,stats:()=>({generation,dead,pending:jobs.length,shields:shields.size,events:events.slice(),now,bounds:{...bounds},tile})};
+}return Object.freeze({create});})();
+if(typeof module==='object'&&module.exports)module.exports=SkillExecA13;
+
+const SkillBridgeB1=(()=>{
+function create(api){let enabled=false,active=false,epoch=null,serial=0,engine=null,fx=null,units=null;const lives=new WeakMap();
+function mark(u){if(!lives.has(u)){lives.set(u,++serial);u.lifeGeneration=serial;}return u.lifeGeneration;}
+function recycle(u){lives.set(u,++serial);u.lifeGeneration=serial;return serial;}
+function end(){if(engine)engine.dispose();engine=null;fx=null;units=null;active=false;epoch=null;}
+function begin(e,list){end();epoch=e;units=list;active=true;list.forEach(recycle);if(enabled){fx=SkillFXA12.create();engine=SkillExecA13.create(SkillA1,list,api.bounds(),api.tile(),fx,256,api);}return enabled;}
+function ready(e){return enabled&&active&&epoch===e;}
+function step(e,dt){if(!active||epoch!==e)return false;units.forEach(mark);if(fx)fx.setLow(api.low());if(engine)engine.geometry(api.bounds(),api.tile());if(engine)engine.tick(dt*1000,engine.stats().generation);return true;}
+function damage(e,t,n,c,s){if(!ready(e)||!units.includes(t)||!t.alive||!Number.isFinite(n)||n<0)return false;api.damage(t,n,c,s);return true;}
+function projectile(e,p){if(!ready(e)||!units.includes(p.source)||!units.includes(p.target)||!p.source.alive||!p.target.alive||!Number.isFinite(p.amount)||p.amount<0)return false;api.projectile(p);return true;}
+return {snapshotLifeB14:()=>({serial,entries:(units||[]).map(u=>[u,lives.get(u)])}),restoreLifeB14(s){serial=s.serial;for(const [u,l] of s.entries){if(l===undefined)lives.delete(u);else lives.set(u,l);}},begin,end,step,mark,recycle,damage,projectile,ready,cast(e,u){return ready(e)&&!u.isHero&&!u.isBoss&&engine.cast(u,engine.stats().generation);},shield(u){return engine?.ordinaryShield(u)||0;},absorb(u,n,m){return engine?engine.absorb(u,n,m):n;},draw(c){try{fx?.draw(c);}catch{}},details(){return {engine:engine?.stats()??null,fx:fx?.stats()??null};},setEnabled(v){if(active)return false;enabled=v===true;return true;},stats:()=>({enabled,active,epoch,engine:!!engine,units:units?.length??0})};}
+return Object.freeze({create});})();
+if(typeof module==='object'&&module.exports)module.exports=SkillBridgeB1;
+
+const bridgeB1=SkillBridgeB1.create({damage:(...a)=>applyDamage(...a),heal:(...a)=>applyHeal(...a),skillDamage:(u,n)=>Math.round(heroBridge.passive(u,"skillDamage",n)),beginEffects:()=>{effectsB14A=[];},finishEffects:ok=>{const q=effectsB14A;effectsB14A=null;if(ok&&q)for(const f of q){try{f();}catch{}}},snapshot:()=>({stats:JSON.stringify(game.roundStats),hero:heroBridge.snapshotB14(),life:bridgeB1.snapshotLifeB14()}),restore:s=>{game.roundStats=JSON.parse(s.stats);heroBridge.restoreB14(s.hero);bridgeB1.restoreLifeB14(s.life);},projectile:p=>addA92('projectiles',p),bounds:()=>({x:boardGeom.boardX,y:boardGeom.boardY,w:boardGeom.boardW,h:boardGeom.boardH}),tile:()=>boardGeom.tileW,low:()=>animA92.low});
+window.addEventListener('pagehide',e=>{if(!e.persisted)bridgeB1.end();});
 </script>
 </body>
 </html>
