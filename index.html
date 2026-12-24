@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>夥伴亂鬥：合成對決 v0.5-preview.2 | A2.0-A7 candidate</title>
+  <title>夥伴亂鬥：合成對決 v0.5-preview.4 | A3.1-A7.5 HOLD</title>
   <style id="offline-utilities">
 *,::before,::after{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}html{line-height:1.5;-webkit-text-size-adjust:100%;tab-size:4}body{line-height:inherit}h1,h2,h3,p{margin:0}h1,h2,h3{font-size:inherit;font-weight:inherit}button,input{font:inherit;color:inherit;margin:0;padding:0}button{background-color:transparent;background-image:none}img,svg,canvas{display:block;vertical-align:middle}img{max-width:100%;height:auto}
 .-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x,0),var(--tw-translate-y,0))}
@@ -273,7 +273,8 @@ footer{max-height:100px;overflow:auto}footer .panel-wood{padding:2px;gap:0}foote
 .ui3-battle #battle-tools-ui3{height:44px;overflow:auto}.ui3-battle #battle-status-ui3{min-width:0;overflow-wrap:anywhere}
 }
 @media(orientation:landscape) and (max-height:500px){footer .panel-wood>div:first-child{grid-template-columns:1fr}footer .panel-wood>div:first-child>button{min-height:44px}header,footer{overflow:auto}}
-</style></head>
+</style><style>.syn30{box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid #52647b;border-radius:10px;background:#172235;color:#eef4ff;font:14px/1.4 system-ui;overflow-wrap:anywhere}.syn30 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:bold}.syn30 summary:focus-visible{outline:2px solid #ffd477;outline-offset:2px}.syn30 p{margin:5px 0}.synrows{display:grid;grid-template-columns:1fr;gap:4px}.synrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:4px 6px;background:#25364d;border-radius:6px}.synsteps{grid-column:1/-1;display:flex;gap:4px}.synsteps span{flex:1;text-align:center;border:1px solid #8292a7;border-radius:4px}.synsteps .on{background:#27634e;color:white}@media(orientation:landscape) and (min-width:600px){.synrows{grid-template-columns:repeat(2,minmax(0,1fr))}}</style>
+</head>
 <body id="ui3-root">
   <header class="w-full max-w-[620px] px-2 pt-2 pb-1 z-20">
     <div class="panel-wood p-2 flex flex-col gap-1.5">
@@ -447,13 +448,131 @@ footer{max-height:100px;overflow:auto}footer .panel-wood{padding:2px;gap:0}foote
           <div id="ui-theme" class="text-[10px] font-black text-[#ffb347]">敵方主題：隨機</div>
           <div id="ui-best-round" class="text-[10px] font-bold text-[#9ef0d0] hidden">最高回合：1</div>
         </div>
-        <div id="ui-synergy" class="text-[10px] font-bold text-[#d7c4a3]">羈絆：尚未啟動</div>
+        <div id="ui-synergy" class="text-[10px] font-bold text-[#d7c4a3]">羈絆：尚未啟動</div><details class="syn30" hidden><summary>職業羈絆 · 戰前預覽</summary><p>候選效果預覽，不啟用戰鬥加成。同類上限20%。</p><div class="synrows" aria-live="polite"></div><p class="synmix"></p><p class="synpos"></p></details>
         <div id="ui-setbonus" class="text-[10px] font-bold text-[#d7b3f5]">套裝：尚未啟動</div>
         <div id="ui-modifier" class="text-[10px] font-bold text-[#ff8a7a] hidden">場地修正：無</div>
         <div id="ui-boss-hint" class="text-[10px] font-bold text-[#ffd166] hidden">Boss 階段提示：無</div>
       </div></section>
 
   <script>
+const synergyReleaseA318=()=>false;
+const SynergyReadA32=(u,h,oldHp,dr,a,m,r,elite,tile,glass,cut,bonus)=>{if(!u||u.team!=="player"||u.isHero||u.heroId||!r||!bonus||![h,oldHp,dr,a,m,cut,r.hpMult,r.aspdMult,bonus.hp,bonus.damageReduction,bonus.attackSpeed,bonus.energyGain].every(v=>Number.isFinite(v)&&v>=0)||dr>1||cut>1||![0,15].includes(oldHp))return null;dr*=100;const p=(old,n)=>Math.max(old,Math.min(20,n)),round=Math.round;let hp=h*(1+p(oldHp,bonus.hp)/100)*r.hpMult;if(glass)hp*=.75;hp=round(hp);if(elite==='shield')hp=round(hp*1.15);const aspd=a*r.aspdMult*(elite==='swift'?1.25:1)*(1+p(0,bonus.attackSpeed)/100)*(tile==='haste'?1.2:1),energyMult=m*(1-cut)*(1+p(0,bonus.energyGain)/100)*(tile==='energy'?1.25:1);return [hp,aspd,energyMult].every(Number.isFinite)?Object.freeze({hp,dr:p(dr,bonus.damageReduction)/100,aspd,energyMult,effectiveEnergy:energyMult||1}):null};
+
+const authorityA31=Object.freeze({});
+const SynergyA30=(()=>{
+"use strict";
+const roles=Object.freeze({tank:"damageReduction",warrior:"attackSpeed",archer:"damage",mage:"energyGain",support:"healing"});
+const keys=Object.keys(roles),cap=n=>Math.min(20,Math.max(0,n)),tier=n=>n>=5?18:n>=3?10:n>=2?5:0;
+const validId=v=>(typeof v==="string"&&v.length>0)||Number.isSafeInteger(v);
+let enabled=false,snapshot=null;
+function eligible(u){return !!u&&validId(u.uid)&&u.zone==="board"&&u.side==="player"&&u.hero===false&&u.alive===true&&Object.hasOwn(roles,u.role)}
+function calculate(units){
+const counts=Object.create(null),members=Object.create(null),seen=new Set(),positions=Object.create(null),front=Object.create(null),back=Object.create(null);
+for(const k of keys)counts[k]=front[k]=back[k]=0;
+for(const u of Array.isArray(units)?units:[]){
+if(!eligible(u))continue;
+const id=String(u.uid);if(seen.has(id))continue;
+seen.add(id);counts[u.role]++;members[id]=u.role;positions[id]=u.position==="front"?"front":u.position==="back"?"back":null;if(positions[id]==="front")front[u.role]++;if(positions[id]==="back")back[u.role]++;
+}
+const bonuses=Object.create(null);
+for(const k of keys)bonuses[k]=Object.freeze({stat:roles[k],value:cap(tier(counts[k]))});
+const distinct=keys.filter(k=>counts[k]>0).length,hp=distinct>=5?10:distinct>=3?5:0;
+const formation=Object.freeze({tank:front.tank>=2,archer:back.archer>=2,resonance:back.mage>=1&&back.support>=1});
+return Object.freeze({hp,formation,positions:Object.freeze(positions),counts:Object.freeze(counts),bonuses:Object.freeze(bonuses),members:Object.freeze(members)});
+}
+function setEnabled(v){if(v!==false||snapshot)return false;enabled=false;return true}
+function begin(units,epoch,round,key){if(!synergyReleaseA318()||key!==authorityA31||!enabled||snapshot||!Number.isSafeInteger(epoch)||epoch<0||!Number.isSafeInteger(round)||round<0)return null;snapshot=Object.freeze({epoch,round,...calculate(units)});return snapshot}
+function bonus(uid,stat,epoch,round){if(!enabled||!snapshot||!validId(uid)||snapshot.epoch!==epoch||snapshot.round!==round)return 0;const id=String(uid),role=snapshot.members[id];if(!role)return 0;
+if(stat==="hp")return snapshot.hp;
+const b=snapshot.bonuses[role],pos=snapshot.positions[id],f=snapshot.formation;
+let n=b&&b.stat===stat?b.value:0;
+if(pos==="front"&&role==="tank"&&stat==="damageReduction"&&f.tank)n+=3;
+if(pos==="back"&&role==="archer"&&stat==="damage"&&f.archer)n+=3;
+if(pos==="back"&&(role==="mage"||role==="support")&&stat==="energyGain"&&f.resonance)n+=3;
+return cap(n)}
+function end(t,key){if(key!==authorityA31||!snapshot||t!==snapshot)return false;snapshot=null;return true}
+return Object.freeze({roles,calculate,setEnabled,begin,bonus,end,get enabled(){return enabled},get current(){return snapshot},get active(){return snapshot!==null}});
+})();
+
+const SynergyStatsA34=(()=>{
+ const stats=['hp','damageReduction','attackSpeed','damage','energyGain','healing'];
+ const valid=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+ function capture(engine,units,epoch,round){
+  if(!engine.enabled||!engine.active||!Number.isSafeInteger(epoch)||!Number.isSafeInteger(round))return null;
+  const rows=Object.create(null);
+  for(const u of units){if(!u||u.side!=='player'||u.zone!=='board'||u.hero!==false||u.alive!==true)continue;
+   if(!(typeof u.uid==='string'&&u.uid.length||Number.isSafeInteger(u.uid)))continue;
+   const id=String(u.uid);if(Object.hasOwn(rows,id))continue;
+   rows[id]=Object.freeze(Object.fromEntries(stats.map(k=>{const n=engine.bonus(u.uid,k,epoch,round);return [k,valid(n)?Math.min(20,n):0]})));
+  }
+  return Object.freeze({epoch,round,token:engine.current,rows:Object.freeze(rows)});
+ }
+ function base(value,stat){if(!valid(value)||!stats.includes(stat))return null;return Object.freeze({value,stat});}
+ function resolve(s,uid,b,epoch,round){
+  if(!b||!valid(b.value)||!stats.includes(b.stat))return null;
+  const n=s&&s.epoch===epoch&&s.round===round?s.rows[String(uid)]?.[b.stat]||0:0;
+  const v=b.value*(1+(b.stat==='damageReduction'?-n:n)/100);
+  return Number.isFinite(v)?v:b.value;
+ }
+ return Object.freeze({capture,base});
+})();
+
+const SynergyBridgeA341=(()=>{
+ const map=Object.freeze({bull:'tank',assassin:'warrior',archer:'archer',mage:'mage',priest:'support'}),stats=['hp','damageReduction','attackSpeed','damage','energyGain','healing'],bases=new WeakSet(),live=new WeakMap();
+ function bind(engine,s,key){if(key!==authorityA31||!engine.active||!s||s!==engine.current)return false;live.set(engine,s);return true;}
+ const valid=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0;
+ function roster(units){return units.filter(u=>u&&u.team==='player'&&u.zone==='board'&&!u.isHero&&!u.heroId&&Object.hasOwn(map,u.type)&&[3,4,5].includes(u.row)&&u.alive!==false).map(u=>({uid:u.uid,role:map[u.type],zone:'board',side:'player',hero:false,alive:true,position:u.row===3?'front':u.row===5?'back':null}));}
+ function base(value,stat,legacy=0){if(!valid(value)||!stats.includes(stat)||!valid(legacy)||stat==='damageReduction'&&legacy>100)return null;const b=Object.freeze({value,stat,legacy});bases.add(b);return b;}
+ function resolve(engine,s,uid,b,epoch,round){if(!b||!bases.has(b))return null;if(!engine.enabled||!engine.active||!s||live.get(engine)!==engine.current||s.token!==engine.current||s.epoch!==epoch||s.round!==round||!Object.hasOwn(s.rows,String(uid)))return b.value;const n=s.rows[String(uid)][b.stat];if(!valid(n))return b.value;const p=Math.max(b.legacy,Math.min(20,n));if(p===b.legacy)return b.value;const dr=b.stat==='damageReduction',v=b.value*(dr?(1-p/100)/(1-b.legacy/100):(1+p/100)/(1+b.legacy/100));return valid(v)?v:b.value;}
+ return Object.freeze({roster,base,resolve,bind});
+})();
+
+const SynergyLifeA312=(()=>{let s=null,c=null;const e=SynergyA30,a=SynergyStatsA34,b=SynergyBridgeA341;
+function live(t){return !!t&&t===s&&t===e.current&&e.enabled}
+function begin(u,x,r,key){if(key!==authorityA31)return null;if(s&&s!==e.current)s=c=null;if(s||!Array.isArray(u))return null;const t=e.begin(u,x,r,key);if(!t)return null;s=t;try{c=a.capture(e,u,x,r);if(c&&c.token===t&&c.epoch===x&&c.round===r&&b.bind(e,t,key))return t;}catch{}c=null;try{end(t,true,key)}catch{}return null}
+function resolve(t,id,v,x,r){return live(t)&&c&&x===t.epoch&&r===t.round?b.resolve(e,c,id,v,x,r):null}
+function end(t,ok,key){if(key!==authorityA31||ok!==true||!live(t)||!e.end(t,key))return false;s=c=null;return true}
+return Object.freeze({begin,resolve,end,reset:end});})();
+
+const SynergyVitalA313=(()=>{const e=SynergyA30,l=SynergyLifeA312,b=SynergyBridgeA341,seen=new WeakSet();
+function init(t,u,h,old,dr){if(!u||typeof u!=="object"||seen.has(u)||!t||t!==e.current||!e.enabled||u.team!=="player"||u.isHero||u.heroId||!Object.hasOwn(t.members,String(u.uid))||!Number.isFinite(h)||h<0||![0,15].includes(old)||![0,6,8,14].includes(dr))return null;
+const x=l.resolve(t,u.uid,b.base(1+old/100,"hp",old),t.epoch,t.round),y=l.resolve(t,u.uid,b.base(1-dr/100,"damageReduction",dr),t.epoch,t.round);if(x===null||y===null)return null;const hp=h*x;if(!Number.isFinite(hp))return null;seen.add(u);return Object.freeze({hp,dr:1-y});}
+return Object.freeze({init});})();
+
+const SynergyTempoA314=(()=>{const e=SynergyA30,l=SynergyLifeA312,b=SynergyBridgeA341,seen=new WeakMap(),valid=n=>Number.isFinite(n)&&n>=0;
+function init(t,u,a,m){if(!t||t!==e.current||!e.enabled||!u||u.team!=="player"||u.isHero||u.heroId||!Object.hasOwn(t.members,String(u.uid))||seen.get(u)===t||!valid(a)||!valid(m))return null;
+const f=(v,k)=>l.resolve(t,u.uid,b.base(v,k),t.epoch,t.round),aspd=f(a,"attackSpeed"),energyMult=f(m,"energyGain");if(!valid(aspd)||!valid(energyMult))return null;seen.set(u,t);return Object.freeze({aspd,energyMult})}return Object.freeze({init})})();
+
+const SynergyDamageA315=(()=>{const e=SynergyA30,l=SynergyLifeA312,b=SynergyBridgeA341,q=new WeakMap(),seen=new WeakSet(),ok=n=>Number.isFinite(n)&&n>=0,live=t=>!!t&&t===e.current&&e.enabled;
+function issue(t,u,v,old,k,target,id){if(!id||typeof id!=="object"||seen.has(id)||!live(t)||!u||u.team!=="player"||u.isHero||u.heroId||t.members[String(u.uid)]!=="archer"||!ok(v)||![0,8,10,18.8].includes(old)||!["attack","skill","strike","projectile"].includes(k)||!target||target.team!=="enemy")return null;const n=l.resolve(t,u.uid,b.base(v,"damage",old),t.epoch,t.round);if(!ok(n))return null;seen.add(id);const r=Object.freeze({});q.set(r,{t,u,target,k,n,sl:u.lifeGeneration,tl:target.lifeGeneration});return r}
+function hit(r,t,u,target,k,commit){const a=q.get(r);if(!a||a.busy||typeof commit!=="function"||!live(t)||a.t!==t||a.u!==u||a.target!==target||a.k!==k||a.sl!==u.lifeGeneration||a.tl!==target.lifeGeneration||!target.alive)return null;a.busy=true;const n=Math.round(a.n);const v=commit(n);if(v===false){a.busy=false;return null}q.delete(r);return v===true?n:null}return Object.freeze({issue,hit})})();
+
+const SynergyHealA316=(()=>{const e=SynergyA30,l=SynergyLifeA312,b=SynergyBridgeA341,q=new WeakSet();return function(t,u,v,k,a,id,commit){if(!t||t!==e.current||!e.enabled||!u||u.team!=="player"||u.isHero||u.heroId||t.members[String(u.uid)]!=="support"||!["heal","group","projectile"].includes(k)||!a?.alive||a.team!==u.team||!id||typeof id!=="object"||q.has(id)||id.u!==u||id.a!==a||id.t!==t||id.k!==k||id.s!==u.lifeGeneration||id.d!==a.lifeGeneration||!Number.isSafeInteger(id.g)||id.g!==id.p?.generation||!Number.isFinite(v)||v<0||typeof commit!=="function")return null;const n=l.resolve(t,u.uid,b.base(v,"healing",0),t.epoch,t.round);if(!Number.isFinite(n)||n<0)return null;q.add(id);const r=commit(n);if(r===false)q.delete(id);return r===true?n:null}})();
+
+let synergyTicketA31=null;
+function beginSynergyA31(){if(quarantineA31||synergyTicketA31||SynergyA30.current)return false;if(!SynergyA30.setEnabled(false))return false;return true}
+let quarantineA31=false;
+let clearRetryA317;
+const endSynergyA31=(()=>{let retry=null;clearRetryA317=()=>{retry=null};return function(b){const q=synergyTicketA31;if(!q)return true;const fresh=durableA31,d=fresh||retry;durableA31=retry=null;try{if(lockA316&&heldA83&&d?.l===lockA316&&q.b===b&&d?.o===q&&d.r===snapshotA82&&[SAVE_KEY,...SAVE_BACKUPS_A41].every((k,i)=>localStorage.getItem(k)===journalA82(d.j).after[i])&&JOURNAL_A82.every(k=>localStorage.getItem(k)===null)&&!saveBlockedA41){if(fresh)retry=d;if(SynergyLifeA312.end(q.t,true,authorityA31)){retry=null;synergyTicketA31=durableA31=null;quarantineA31=false;return true}}}catch{}quarantineA31=true;return false}})();
+const SynergyEventReadA33=(()=>{const ok=(...v)=>v.every(x=>Number.isFinite(x)&&x>=0),pct=(x,b)=>Math.max(x,Math.min(20,b));
+function atk(h,all,triple,b){if(!ok(h,b)||typeof all!=="boolean"||typeof triple!=="boolean")return null;const old=(all?10:0)+(triple?8:0)+(all&&triple ? .8:0),v=pct(old,b)===old?h*(all?1.1:1)*(triple?1.08:1):h*(1+pct(old,b)/100);return Number.isFinite(v)?v:null}
+function damage(h,m,v,dr,c,s,k){if(!ok(h,m,v,dr,c,s,k)||h>m||dr>1||k<.1||k>1)return null;const n=Math.round(v*(1-dr)),a=Math.min(n,c*k),b=Math.min(n-a,s*k),loss=Math.min(h,n-a-b);return [n,a,b,loss].every(Number.isFinite)?Object.freeze({loss,hp:h-loss,remaining:n-a-b,cost:b/k}):null}
+function heal(h,m,v,b,cut,hero,shield){if(!ok(h,m,v,b,cut,hero)||h>m||cut>1||typeof shield!=="boolean")return null;const n=Math.round(Math.round(v*(1+Math.min(20,b)/100))*(1-cut)),req=Math.round(n*hero),hp=Math.min(m,h+req);return [n,req,hp].every(Number.isFinite)?Object.freeze({hp,actual:hp-h,overflow:Math.max(0,req-(hp-h)),shield:shield&&hp===m?Math.max(0,h+n-m):0}):null}
+function match(e,p,u,v,x,r,g){return !!(e&&p&&u&&v&&v.alive&&e.p===p&&e.u===u&&e.v===v&&e.x===x&&e.r===r&&e.s===u.lifeGeneration&&e.d===v.lifeGeneration&&[e.s,e.d,x,r,e.i].every(n=>Number.isSafeInteger(n)&&n>=0)&&Number.isSafeInteger(g)&&g>=0&&e.g===g&&p.generation===g)}
+function policy(u,k,shield){return !!(u?.alive&&u.team==="player"&&!u.isHero&&!u.heroId&&u.type==="priest"&&["single","group","projectile"].includes(k)&&typeof shield==="boolean"&&(!shield||k==="single"))}
+return Object.freeze({atk,damage,heal,match,policy})})();
+const SynergyPreviewA35=(()=>{const labels={tank:['🛡','坦克','減傷'],warrior:['⚔','戰士','攻速'],archer:['🏹','射手','傷害'],mage:['✦','法師','回能'],support:['♥','輔助','治療']};function render(root,units){const d=SynergyA30.calculate(SynergyBridgeA341.roster(Array.isArray(units)?units:[])),box=root.querySelector('.synrows');box.replaceChildren();for(const [k,[icon,name,stat]] of Object.entries(labels)){const n=d.counts[k],r=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span'),t=document.createElement('div');r.className='synrow';t.className='synsteps';a.textContent=icon+' '+name+' '+n+'名';b.textContent=stat+' +'+d.bonuses[k].value+'%';for(const m of [2,3,5]){const x=document.createElement('span');x.textContent=m+'名 '+(n>=m?'✓':'–');if(n>=m)x.className='on';t.append(x)}r.append(a,b,t);box.append(r)}root.querySelector('.synmix').textContent='混合職業：HP +'+d.hp+'%（3種/5種）';const f=d.formation;root.querySelector('.synpos').textContent='站位：前排雙坦 '+(f.tank?'✓':'–')+'／後排雙射 '+(f.archer?'✓':'–')+'／後排法輔 '+(f.resonance?'✓':'–')+'；符合者 +3%，同類最高20%。';}return Object.freeze({render})})();
+const SynergySettingsA36=(()=>{
+ const key='synergyA30',off=()=>Object.freeze({enabled:false});
+ function parse(v){if(v===undefined)return off();if(!v||Object.getPrototypeOf(v)!==Object.prototype||Reflect.ownKeys(v).length!==1)throw Error(key);const d=Object.getOwnPropertyDescriptor(v,'enabled');if(!d||typeof d.value!=='boolean')throw Error(key);return Object.freeze({enabled:d.value});}
+ function read(save){return parse(Object.hasOwn(save,key)?save[key]:undefined);}
+ function change(game,v,host){if(typeof v!=='boolean'||v&&!synergyReleaseA318())return false;
+ const run=()=>{if(v&&!synergyReleaseA318()||!host.ready()||game.state!=='IDLE_PREP'||game.battleA73||game.pendingRelics||game.pendingEvent||game.pendingRoute)return false;
+ const had=Object.hasOwn(game,key),old=game[key];game[key]=Object.freeze({enabled:v});let ok=false;try{ok=host.commit()===true;}finally{if(!ok){if(had)game[key]=old;else delete game[key];}}return ok;};
+ return host.lock(run);}
+ return Object.freeze({key,parse,read,change,serialize:game=>parse(game[key]),effective:game=>synergyReleaseA318()&&parse(game[key]).enabled&&SynergyA30.enabled});
+})();
+
     // Web Audio API 音效引擎
     class SoundEngine {
       constructor() { this.ctx = null; this.muted = false; }
@@ -824,7 +943,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
     const SAVE_KEY = 'mergeBattlerAutoSave_v6';
     function defaultHeroA731(chapter){return {schema:1,xp:{H01:0,H02:0,H03:0,H04:0,H05:0,H06:0},unlockedChapter:chapter,selected:null,auto:true,deployment:'auto',reward:{campaign:null,lastSettled:0}};}
     function getSerializableSave() {
-      return {
+      return {synergyA30:SynergySettingsA36.serialize(game),
         version: 6, boardRows: ROWS, heroA71:{...(game.heroA71||defaultHeroA731(game.chapter)),unlockedChapter:game.chapter}, ...(game.battleA73?{battleA73:game.battleA73}:{}),
         round: game.round,
         chapter: game.chapter,
@@ -911,6 +1030,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
       if(h.reward.campaign===null?h.reward.lastSettled!==0:typeof h.reward.campaign!=='string'||! /^[a-f0-9]{32}$/.test(h.reward.campaign))fail();
       o.heroA71={...h,deployment:h.deployment??'auto'};
       if(d.battleA73!==undefined){const b=d.battleA73;if(!exact(b,['sequence','hero','round','chapter'])||!h.reward.campaign||b.sequence!==h.reward.lastSettled+1||!Number.isSafeInteger(b.sequence)||b.hero!==h.selected||b.round!==o.round||b.chapter!==o.chapter||o.flow.state!=='IDLE_PREP')fail();o.battleA73=b;}}
+      o.synergyA30=SynergySettingsA36.read(d);
       if(Object.hasOwn(d,"seqA82"))o.seqA82=int(d.seqA82,1,Number.MAX_SAFE_INTEGER-1);
       return o;
     }
@@ -918,7 +1038,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
 
     const JOURNAL_A82=[SAVE_KEY+'_journal',SAVE_KEY+'_journal_backup'];
     let snapshotA82=undefined, importingA82=false;
-    let heldA83=false,pendingA83=false,lockStatusA83='idle';
+    let lockA316=null,heldA83=false,pendingA83=false,lockStatusA83='idle';
     function lockA83(fn){
       if(inactiveA752())return false;
       if(heldA83)return fn();
@@ -930,8 +1050,8 @@ RingA941.prototype.toJSON=function(){return [...this];};
       pendingA83=true;const epoch=sessionEpoch,life=lifeA752;
       return Promise.resolve().then(()=>locks.request(SAVE_KEY+'_exclusive',{mode:'exclusive',ifAvailable:true},lock=>{
         if(!lock||epoch!==sessionEpoch||life!==lifeA752||inactiveA752()){lockStatusA83='busy';return false;}
-        heldA83=true;lockStatusA83='held';
-        try{return fn();}finally{heldA83=false;lockStatusA83='released';}
+        lockA316=lock;heldA83=true;lockStatusA83='held';
+        try{return fn();}finally{clearRetryA317();durableA31=null;lockA316=null;heldA83=false;lockStatusA83='released';}
       })).catch(()=>{lockStatusA83='error';return false;}).finally(()=>{pendingA83=false;});
     }
     function requiresLockA83(){return typeof navigator!=='undefined'&&typeof navigator.locks?.request==='function'&&!heldA83;}
@@ -964,29 +1084,33 @@ RingA941.prototype.toJSON=function(){return [...this];};
         return true;
       }catch(e){saveBlockedA41=true;saveStatusA42='recovery_required';return false;}
     }
-    function saveToLocal(){
+    let durableA31=null,busyA31=false;
+    function receiptA31(o,r,a,j,s){try{if(lockA316&&heldA83&&j&&journalA82(j).seq===s&&parseSaveA41(r).seqA82===s&&o&&o===synergyTicketA31&&a&&!saveBlockedA41&&[SAVE_KEY,...SAVE_BACKUPS_A41].every((k,i)=>localStorage.getItem(k)===a[i])&&JOURNAL_A82.every(k=>localStorage.getItem(k)===null))durableA31={o,r,j,s,l:lockA316}}catch{}}
+    function saveToLocal(owner){if(busyA31)return false;clearRetryA317();durableA31=null;busyA31=true;try{return saveBodyA31(owner)}finally{busyA31=false}}
+    function saveBodyA31(owner){
       if(importingA82||rewardActiveA422&&!rewardCommitA422)return true;
       if(requiresLockA83())return false;
       if(saveBlockedA41||!recoverA82())return false;
       const keys=[SAVE_KEY,...SAVE_BACKUPS_A41];
-      let raw, before;
+      let raw, before, after,j,seq;
       try{
         before=keys.map(k=>localStorage.getItem(k));
         if(snapshotA82!==undefined&&snapshotA82!==before[0]){saveBlockedA41=true;saveStatusA42='stale';return false;}
-        const seq=(before[0]===null?0:(parseSaveA41(before[0]).seqA82??0))+1;
+        seq=(before[0]===null?0:(parseSaveA41(before[0]).seqA82??0))+1;
         if(!Number.isSafeInteger(seq)||seq<1)throw Error('seq');
         raw=JSON.stringify({...getSerializableSave(),seqA82:seq});parseSaveA41(raw);
         const valid=before.filter(v=>{try{parseSaveA41(v);return true}catch(e){return false}});
-        const after=[raw,...before.slice(1)];for(let i=0;i<3;i++)if(valid[i]!==undefined)after[i+1]=valid[i];
-        const j=JSON.stringify({seq,before,after,checksum:hashA82(JSON.stringify([seq,before,after]))});journalA82(j);
+        after=[raw,...before.slice(1)];for(let i=0;i<3;i++)if(valid[i]!==undefined)after[i+1]=valid[i];
+        j=JSON.stringify({seq,before,after,checksum:hashA82(JSON.stringify([seq,before,after]))});journalA82(j);
         for(const k of JOURNAL_A82)localStorage.setItem(k,j);
         for(let i=3;i>=0;i--)if(before[i]!==after[i])localStorage.setItem(keys[i],after[i]);
         if(keys.some((k,i)=>localStorage.getItem(k)!==after[i]))throw Error('verify');
         snapshotA82=raw;saveStatusA42='committed';
         try{for(const k of JOURNAL_A82)localStorage.removeItem(k)}catch(e){saveBlockedA41=true;}
+        receiptA31(owner,raw,after,j,seq);
         return true;
       }catch(e){
-        if(recoverA82()){snapshotA82=localStorage.getItem(SAVE_KEY);if(raw&&snapshotA82===raw){saveStatusA42='committed';return true;}saveStatusA42='rolled_back';}
+        let match=false;try{const v=JOURNAL_A82.map(k=>localStorage.getItem(k));match=!!j&&v.includes(j)&&v.every(x=>x===null||x===j)}catch{}if(recoverA82()){snapshotA82=localStorage.getItem(SAVE_KEY);if(raw&&snapshotA82===raw){saveStatusA42='committed';if(match)receiptA31(owner,raw,after,j,seq);return true;}saveStatusA42='rolled_back';}
         return false;
       }
     }
@@ -1012,6 +1136,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
     }
 
     function applySaveData(data) {
+      game.synergyA30=SynergySettingsA36.read(data);
       clearFlowTimers();
       game.heroA71=data.heroA71||defaultHeroA731(data.chapter);game.battleA73=data.battleA73||null;heroBridge.reset();
       game.round = Math.max(1, data.round ?? 1);
@@ -1145,6 +1270,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
       updateSetBonusUI();
     }
     function updateSynergyUI() {
+      try{const p=document.querySelector(".syn30");if(p){SynergyPreviewA35.render(p,game.playerUnits);}}catch{}
       const syn = game.synergy, parts = [];
       if (syn.allRoles) parts.push('三職齊全 +10% 攻');
       if (syn.doubleSame.length) parts.push(`同角成雙：${syn.doubleSame.map(t => UNIT_DEFS[t].name).join('、')} +15% 血`);
@@ -1251,7 +1377,8 @@ RingA941.prototype.toJSON=function(){return [...this];};
       if(requiresLockA83())return lockA83(()=>initNewGame());
       if(saveBlockedA41)return;
       clearFlowTimers();
-      const resetBefore={...game};
+      if(synergyTicketA31||SynergyA30.current||quarantineA31)return false;
+          const resetBefore={...game};
       game.heroA71=defaultHeroA731(1);game.battleA73=null;
       game.state = 'IDLE_PREP';
       game.settlement=null; game.forcedEvent=false;
@@ -1271,6 +1398,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
       game.pendingRelics = null; game.pendingEvent = null; game.pendingRoute = null; game.selectedRoute = null;
       game.tempAtkBonus = 0; game.nextStartShield = 0; game.currentModifier = null; game.bossSkill = null;
       game.bossPhase = 1; game.bossPhaseTriggered = { p2: false, p3: false }; game.bossTelegraph = null; game.bossGuardShielded = false;
+      game.synergyA30=SynergySettingsA36.parse();
       game.playerUnits = [
         createUnit('bull', 'player', 2, PLAYER_FRONT, 1, { zone: 'board' }),
         createUnit('bull', 'player', 1, PLAYER_FRONT, 1, { zone: 'board' }),
@@ -1281,7 +1409,8 @@ RingA941.prototype.toJSON=function(){return [...this];};
       ['gameover-modal','relic-modal','event-modal','route-modal','battle-report'].forEach(id => document.getElementById(id).classList.add('hidden'));
       document.getElementById('btn-endless').classList.add('hidden');
       refreshPlayerStats(); updateUI();
-      if(!saveToLocal()){Object.assign(game,resetBefore);refreshPlayerStats();updateUI();if(game.state==='GAME_OVER')showGameOver(game.playerHp>0);return false;}
+      if(!saveToLocal()){Object.assign(game,resetBefore);if(!Object.hasOwn(resetBefore,"synergyA30"))delete game.synergyA30;refreshPlayerStats();updateUI();if(game.state==='GAME_OVER')showGameOver(game.playerHp>0);return false;}
+      endSynergyA31(resetBefore.battleA73);
       releaseDetachedA943(resetBefore);
       showToast('歡迎來到夥伴亂鬥！把兩隻電角獸疊在一起合成吧');
     }
@@ -1507,6 +1636,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
     }
 
     function updateUI() {
+      const p30=document.querySelector(".syn30");if(p30)p30.hidden=game.state!=="IDLE_PREP"||!!(game.battleA73||game.pendingRelics||game.pendingEvent||game.pendingRoute);
       const chName = CHAPTER_NAMES[game.chapter] || '無盡深淵';
       document.getElementById('ui-chapter').textContent = game.endlessMode ? `♾️ 無盡模式` : `第${game.chapter}章·${chName}`;
       document.getElementById('ui-round').textContent = game.round + (game.isBossRound ? ` (Boss P${game.bossPhase})` : '');
@@ -1757,6 +1887,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
       if(requiresLockA83())return lockA83(()=>startCombat());
       const boardPlayers = game.playerUnits.filter(u => u.zone !== 'bench');
       if (game.state !== 'IDLE_PREP' || boardPlayers.length === 0 || game.pendingRelics || game.pendingEvent || game.pendingRoute) return;
+      if(!beginSynergyA31())return false;
       ensureEnemyWave();
       const oldH=game.heroA71,oldB=game.battleA73;
       if(!oldB){const h=JSON.parse(JSON.stringify(oldH||defaultHeroA731(game.chapter)));h.unlockedChapter=game.chapter;
@@ -1767,6 +1898,7 @@ RingA941.prototype.toJSON=function(){return [...this];};
       animA92.clear();heroBridge.reset();if(game.battleA73.hero)heroBridge.configure(game.battleA73.hero);heroBridge.setAuto(game.heroA71.auto);
       accumulatorA43=0;retryA44=0;
       game.state = 'COMBAT_INIT';
+      const p30=document.querySelector('.syn30');if(p30)p30.hidden=true;
       syncImmersiveUI3();
       projectileTileUI31=boardGeom.tileW;
       collisionIdsA931=new WeakMap(); collisionNextA931=0;
@@ -2250,7 +2382,8 @@ function emitFXA732(id,u,dir=1,phase){if(document.hidden||fxA732.dead||!u)return
       game.settlement={winner,guaranteeRare};
       const b=game.battleA73;if(!b||b.sequence!==game.heroA71.reward.lastSettled+1){Object.assign(game,before);return false;}
       const h=JSON.parse(JSON.stringify(game.heroA71));if(b.hero)h.xp[b.hero]=Math.min(19000,h.xp[b.hero]+(winner==='player'?80:25)+Math.min(b.round,100)*5);h.reward.lastSettled=b.sequence;game.heroA71=h;game.battleA73=null;
-      if(!saveToLocal()) { Object.assign(game,before); retryEpochA44=sessionEpoch;retryA44=performance.now()+500; updateUI(); return false; }
+      if(!saveToLocal(synergyTicketA31)) { Object.assign(game,before); retryEpochA44=sessionEpoch;retryA44=performance.now()+500; updateUI(); return false; }
+      endSynergyA31(before.battleA73);
       } finally { settlingA423=false; }
       if(winner==="player")for(const u of game.combatUnits)if(u.alive&&u.team===winner)animA92.play(u,"victory");
       heroBridge.end();
@@ -2489,9 +2622,11 @@ function emitFXA732(id,u,dir=1,phase){if(document.hidden||fxA732.dead||!u)return
         try {
           const data = parseSaveA41(evt.target.result);
           if(game.battleA73||data.battleA73||game.state!=='IDLE_PREP'||saveBlockedA41){showToast('目前無法安全匯入');return;}
+          if(synergyTicketA31||SynergyA30.current||quarantineA31)return false;
           const old={...game};
           try{importingA82=true;applySaveData(data);importingA82=false;if(!saveToLocal())throw Error('save');}
-          catch(e){importingA82=false;clearFlowTimers();Object.assign(game,old);refreshPlayerStats();updateUI();showToast('匯入失敗，已恢復原進度');return;}
+          catch(e){importingA82=false;clearFlowTimers();Object.assign(game,old);if(!Object.hasOwn(old,"synergyA30"))delete game.synergyA30;refreshPlayerStats();updateUI();showToast('匯入失敗，已恢復原進度');return;}
+          endSynergyA31(old.battleA73);
           releaseDetachedA943(old);
           showToast(`成功讀取第 ${game.chapter} 章・第 ${game.round} 回合存檔！`);
         } catch (err) {
